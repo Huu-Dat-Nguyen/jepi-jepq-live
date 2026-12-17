@@ -2,51 +2,151 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14171c">
-<meta name="description" content="Live JEPI and JEPQ price charts side by side">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JEPI/JEPQ">
+<meta name="description" content="Live JEPI and JEPQ price charts">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314171c'/%3E%3Cpolyline points='8,46 22,30 32,38 46,18 56,24' fill='none' stroke='%2356d364' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>JEPI vs JEPQ live</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #14171c; color: #e6e6e6; font-family: system-ui, sans-serif; }
-  header { padding: 8px 16px; font-size: 14px; color: #b0b6bf; }
-  header b { color: #ffffff; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px 8px; height: calc(100% - 44px); box-sizing: border-box; }
-  .cell { background: #1b2028; border: 1px solid #3a414c; border-radius: 6px; overflow: hidden; min-height: 400px; }
-  .tradingview-widget-container, .tradingview-widget-container__widget { height: 100%; width: 100%; }
+  :root {
+    --bg: #14171c; --panel: #1b2028; --raised: #232a35; --border: #3a414c;
+    --text: #e6e6e6; --head: #ffffff; --muted: #b0b6bf; --accent: #79a6f2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; flex: none; }
+  h1 { margin: 0; font-size: 16px; color: var(--head); font-weight: 650; }
+  .hours { font-size: 12px; color: var(--muted); text-align: right; }
+  .status { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: #8a919b; }
+  .status.open { background: #56d364; }
+
+  .strip { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 8px; height: 76px; overflow: hidden; }
+  .strip > div { min-width: 0; overflow: hidden; }
+
+  .tabs { display: none; flex: none; gap: 6px; padding: 6px 8px; }
+  .tabs button { flex: 1; min-height: 44px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel); color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; }
+  .tabs button[aria-selected="true"] { background: #1c2a40; border-color: var(--accent); color: var(--head); }
+  .tabs small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+
+  .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px 8px; }
+  .cell { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; min-height: 0; }
+  .cell .tradingview-widget-container, .cell .tradingview-widget-container__widget { position: absolute; inset: 0; }
+
+  /* Phone: one chart at a time, chart fills the rest of the screen, no page scrolling
+     (page scroll and chart panning fight each other on touch screens). */
   @media (max-width: 800px) {
-    header { padding: 8px 12px; font-size: 13px; line-height: 1.4; }
-    .grid { grid-template-columns: 1fr; height: auto; padding: 0 6px 6px; }
-    .cell { height: 75vh; min-height: 420px; }
+    .hours { font-size: 11px; }
+    .tabs { display: flex; }
+    .grid { grid-template-columns: 1fr; padding: 0 6px 6px; }
+    .cell { display: none; }
+    .cell.active { display: block; }
   }
 </style>
 </head>
 <body>
-<header><b>JEPI</b> (S&amp;P 500 income) &nbsp;|&nbsp; <b>JEPQ</b> (Nasdaq-100 income) &nbsp;·&nbsp; US market hours: 9:30 PM – 4:00 AM Vietnam time</header>
+<header>
+  <h1>JEPI vs JEPQ</h1>
+  <div class="hours"><span class="status" id="status"></span><span id="statusText">US market</span><br>9:30 PM – 4:00 AM VN</div>
+</header>
+
+<div class="strip" id="strip"></div>
+
+<div class="tabs" role="tablist">
+  <button role="tab" data-target="AMEX:JEPI" aria-selected="true">JEPI<small>S&amp;P 500 income</small></button>
+  <button role="tab" data-target="NASDAQ:JEPQ" aria-selected="false">JEPQ<small>Nasdaq-100 income</small></button>
+</div>
+
 <div class="grid">
-  <div class="cell" data-symbol="AMEX:JEPI"></div>
+  <div class="cell active" data-symbol="AMEX:JEPI"></div>
   <div class="cell" data-symbol="NASDAQ:JEPQ"></div>
 </div>
+
 <script>
-  // Phones: hide the drawing toolbar so the chart gets the full width.
-  var phone = window.matchMedia("(max-width: 800px)").matches;
-  document.querySelectorAll(".cell").forEach(function (cell) {
+  var TV = "https://s3.tradingview.com/external-embedding/";
+
+  function widget(parent, file, config) {
     var box = document.createElement("div");
     box.className = "tradingview-widget-container";
     var inner = document.createElement("div");
     inner.className = "tradingview-widget-container__widget";
     box.appendChild(inner);
     var s = document.createElement("script");
-    s.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+    s.src = TV + file;
     s.async = true;
-    s.text = JSON.stringify({
-      autosize: true, symbol: cell.dataset.symbol, interval: "D",
-      timezone: "Asia/Ho_Chi_Minh", theme: "dark", style: "1", locale: "en",
-      backgroundColor: "#1b2028", allow_symbol_change: true,
-      hide_side_toolbar: phone, support_host: "https://www.tradingview.com"
-    });
+    s.text = JSON.stringify(config);
     box.appendChild(s);
-    cell.appendChild(box);
+    parent.appendChild(box);
+  }
+
+  // Live price strip for both funds.
+  ["AMEX:JEPI", "NASDAQ:JEPQ"].forEach(function (sym) {
+    var slot = document.createElement("div");
+    document.getElementById("strip").appendChild(slot);
+    widget(slot, "embed-widget-single-quote.js", {
+      symbol: sym, width: "100%", isTransparent: true, colorTheme: "dark", locale: "en"
+    });
   });
+
+  // Charts. On phones the drawing toolbar is hidden so the chart gets the full width.
+  var phone = window.matchMedia("(max-width: 800px)");
+  var built = {};
+  function buildChart(cell) {
+    var sym = cell.dataset.symbol;
+    if (built[sym]) return;
+    built[sym] = true;
+    widget(cell, "embed-widget-advanced-chart.js", {
+      autosize: true, symbol: sym, interval: "D", timezone: "Asia/Ho_Chi_Minh",
+      theme: "dark", style: "1", locale: "en", backgroundColor: "#1b2028",
+      allow_symbol_change: !phone.matches, hide_side_toolbar: phone.matches,
+      hide_volume: phone.matches, save_image: false,
+      support_host: "https://www.tradingview.com"
+    });
+  }
+
+  var cells = document.querySelectorAll(".cell");
+  var tabs = document.querySelectorAll(".tabs button");
+
+  function show(sym) {
+    cells.forEach(function (c) { c.classList.toggle("active", c.dataset.symbol === sym); });
+    tabs.forEach(function (t) { t.setAttribute("aria-selected", t.dataset.target === sym ? "true" : "false"); });
+    cells.forEach(function (c) { if (c.dataset.symbol === sym) buildChart(c); });
+    try { localStorage.setItem("tab", sym); } catch (e) {}
+  }
+
+  tabs.forEach(function (t) { t.addEventListener("click", function () { show(t.dataset.target); }); });
+
+  var saved = null;
+  try { saved = localStorage.getItem("tab"); } catch (e) {}
+  if (phone.matches) {
+    show(saved === "NASDAQ:JEPQ" ? "NASDAQ:JEPQ" : "AMEX:JEPI");
+  } else {
+    cells.forEach(buildChart);
+  }
+
+  // Crossing the phone/desktop size (e.g. rotating a tablet) reloads so the charts use the right layout.
+  phone.addEventListener("change", function () { location.reload(); });
+
+  // Market open/closed indicator (regular hours, Mon–Fri, US Eastern time; holidays not counted).
+  function marketStatus() {
+    var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date());
+    var get = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
+    var day = get("weekday"), mins = (parseInt(get("hour"), 10) % 24) * 60 + parseInt(get("minute"), 10);
+    var open = ["Mon", "Tue", "Wed", "Thu", "Fri"].indexOf(day) >= 0 && mins >= 570 && mins < 960;
+    document.getElementById("status").classList.toggle("open", open);
+    document.getElementById("statusText").textContent = open ? "Market open" : "Market closed";
+  }
+  marketStatus();
+  setInterval(marketStatus, 60000);
 </script>
 </body>
 </html>
