@@ -23,22 +23,30 @@
 <body>
 <header><b>JEPI</b> (S&amp;P 500 income) &nbsp;|&nbsp; <b>JEPQ</b> (Nasdaq-100 income) &nbsp;·&nbsp; US market hours: 9:30 PM – 4:00 AM Vietnam time</header>
 <div class="grid">
-  <div class="cell">
-    <div class="tradingview-widget-container">
-      <div class="tradingview-widget-container__widget"></div>
-      <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
-      {"autosize": true, "symbol": "AMEX:JEPI", "interval": "D", "timezone": "Asia/Ho_Chi_Minh", "theme": "dark", "style": "1", "locale": "en", "backgroundColor": "#1b2028", "allow_symbol_change": true, "hide_side_toolbar": false, "support_host": "https://www.tradingview.com"}
-      </script>
-    </div>
-  </div>
-  <div class="cell">
-    <div class="tradingview-widget-container">
-      <div class="tradingview-widget-container__widget"></div>
-      <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
-      {"autosize": true, "symbol": "NASDAQ:JEPQ", "interval": "D", "timezone": "Asia/Ho_Chi_Minh", "theme": "dark", "style": "1", "locale": "en", "backgroundColor": "#1b2028", "allow_symbol_change": true, "hide_side_toolbar": false, "support_host": "https://www.tradingview.com"}
-      </script>
-    </div>
-  </div>
+  <div class="cell" data-symbol="AMEX:JEPI"></div>
+  <div class="cell" data-symbol="NASDAQ:JEPQ"></div>
 </div>
+<script>
+  // Phones: hide the drawing toolbar so the chart gets the full width.
+  var phone = window.matchMedia("(max-width: 800px)").matches;
+  document.querySelectorAll(".cell").forEach(function (cell) {
+    var box = document.createElement("div");
+    box.className = "tradingview-widget-container";
+    var inner = document.createElement("div");
+    inner.className = "tradingview-widget-container__widget";
+    box.appendChild(inner);
+    var s = document.createElement("script");
+    s.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+    s.async = true;
+    s.text = JSON.stringify({
+      autosize: true, symbol: cell.dataset.symbol, interval: "D",
+      timezone: "Asia/Ho_Chi_Minh", theme: "dark", style: "1", locale: "en",
+      backgroundColor: "#1b2028", allow_symbol_change: true,
+      hide_side_toolbar: phone, support_host: "https://www.tradingview.com"
+    });
+    box.appendChild(s);
+    cell.appendChild(box);
+  });
+</script>
 </body>
 </html>
